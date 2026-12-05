@@ -1,0 +1,118 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Habit Analytics</title><style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap');
+:root{--bg:#fff;--tx:#111;--mu:#8b8b94;--ln:#e7e7ec;--p:#fafafb;--or:#111}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:#111;font-family:Inter,-apple-system,'Helvetica Neue',Arial,sans-serif;font-size:13px}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{background:#fff;border:1px solid var(--ln);border-radius:999px;padding:6px 14px;cursor:pointer;transition:.15s}
+.btn:hover{background:#f4f4f7;border-color:#cfcfd8}
+.primary{background:#111;color:#fff;border-color:#111;letter-spacing:.1em;font-size:11px;font-weight:600;padding:8px 16px}
+.primary:hover{background:#333;border-color:#333}
+.ic{width:30px;height:30px;padding:0;font-size:16px;line-height:1}
+input,select,textarea{background:#fff;border:1px solid var(--ln);border-radius:10px;padding:6px 10px;outline:0}
+input:focus,select:focus,textarea:focus{border-color:#111}
+input[type=color]{padding:2px;width:30px;height:28px;border-radius:8px;cursor:pointer}
+.dd{position:relative}.menu{display:none;position:absolute;right:0;top:115%;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:6px;z-index:30;min-width:220px;box-shadow:0 12px 32px #0001}
+.dd.open .menu{display:block}.menu button,.menu a{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 10px;border-radius:8px;cursor:pointer;color:#111;text-decoration:none}
+.menu button:hover,.menu a:hover{background:#f3f3f6}.menu hr{border:0;border-top:1px solid var(--ln);margin:4px 0}
+.ttl{font-family:'Playfair Display',Georgia,serif;font-size:22px;font-weight:500;min-width:190px;text-align:center}
+.card{background:#fff;border:1px solid var(--ln);border-radius:16px;padding:14px}
+.lbl{color:var(--mu);font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;margin-bottom:8px}
+.kv{display:flex;justify-content:space-between;padding:3px 0}
+.pad{padding:18px 22px;max-width:1200px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.kpi .v{font-size:24px;font-weight:600;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpi .s{color:var(--mu);font-size:11px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.hb{display:grid;grid-template-columns:150px 1fr 46px;gap:10px;align-items:center;padding:4px 0}
+.hb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb i{display:block;height:8px;border-radius:5px;transition:width .4s}.hb b{text-align:right;font-weight:500}
+.scroll{max-height:320px;overflow:auto}
+.wk{display:flex;gap:10px;align-items:flex-end;height:150px}.wk div{flex:1;text-align:center;font-size:11px;color:var(--mu)}.wk i{display:block;background:#c9c3ef;border-radius:6px 6px 0 0;margin-bottom:4px}
+table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid var(--ln);text-align:left}th{color:var(--mu);font-weight:500;font-size:10.5px;text-transform:uppercase;letter-spacing:.1em}
+.up{color:#3f9b5c}.down{color:#d2635a}
+.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.top a{color:var(--mu);text-decoration:none;margin-right:12px}.top a:hover,.top a.on{color:#111}
+.msg{padding:40px;text-align:center;color:var(--mu)}
+</style></head><body><div class="pad" id="root"></div><script>
+const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const WN=['MIND','BODY','ROUTINES'],WT=['Mind','Body','Routines'];
+const WP=[['#b9c4f2','#c9b8ee','#a9d4ee','#d6c3f0'],['#f5b9b0','#f7cfa8','#f2a9c0','#f6d9a0'],['#b5dcc0','#d4e4a8','#a8dbd2','#e5d3b3']];
+const dim=(y,m)=>new Date(y,m+1,0).getDate(),dk=(y,m,d)=>y+'-'+pad(m+1)+'-'+pad(d);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=x=>Math.round(x*100)+'%',nowISO=()=>{const t=new Date();return dk(t.getFullYear(),t.getMonth(),t.getDate())+'T'+pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds())};
+const uid=()=>'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const KEY='circular_habit_tracker_v2',VKEY=KEY+'_ver';let storageOK=true,S=null,hasData=false;
+function wheelOf(h){const c=String(h.category||'').toLowerCase();
+ if(['mind','study','learning','reading','mental','mente'].includes(c))return 0;
+ if(['body','health','fitness','sport','saúde','saude','corpo'].includes(c))return 1;return 2}
+function seed(){const t=[['Read',0],['Study',0],['Meditate',0],['Learn',0],['Gym',1],['Walk',1],['Water',1],['Sleep 8h',1],['Plan day',2],['Journal',2],['Clean',2],['Deep work',2]],n=[0,0,0];
+ return{habits:t.map((x,i)=>({id:uid()+i,name:x[0],category:WT[x[1]],color:WP[x[1]][n[x[1]]++%4],start:0,end:null})),records:{},settings:{thr:50}}}
+function reload(){try{const r=localStorage.getItem(KEY);if(r){S=JSON.parse(r);S.settings=S.settings||{thr:50};hasData=true;return true}}catch(e){storageOK=false}return false}
+if(!reload()){S=seed();hasData=false}
+let _st;function save(){clearTimeout(_st);_st=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(VKEY,String(Date.now()));hasData=true}catch(e){storageOK=false}},80)}
+let _ver=null;function watch(fn){const chk=()=>{let v=null;try{v=localStorage.getItem(VKEY)}catch(e){}if(_ver!==null&&v!==_ver&&reload())fn();_ver=v};try{_ver=localStorage.getItem(VKEY)}catch(e){}
+ addEventListener('storage',e=>{if(e.key===VKEY||e.key===KEY)chk()});document.addEventListener('visibilitychange',chk);addEventListener('focus',chk);setInterval(chk,1500)}
+const T=new Date(),ymi=(y,m)=>y*12+m;
+function getHabits(y,m,grp){const i=ymi(y,m);
+ return S.habits.map((h,k)=>[h,k]).filter(([h])=>h.start<=i&&(h.end==null||i<=h.end)&&(!grp||grp==='*'||(grp[0]==='@'?wheelOf(h)===+grp[1]:h.category===grp)))
+  .sort((a,b)=>wheelOf(a[0])-wheelOf(b[0])||a[1]-b[1]).map(x=>x[0])}
+function elapsed(y,m){const a=ymi(y,m),b=ymi(T.getFullYear(),T.getMonth());return a<b?dim(y,m):a===b?T.getDate():0}
+const isDone=(id,date)=>{const r=S.records[date+'|'+id];return !!(r&&r.completed)};
+function curStreak(id,y,m,el){if(!el)return 0;const dt=new Date(y,m,el);const cur=ymi(y,m)===ymi(T.getFullYear(),T.getMonth());
+ if(cur&&!isDone(id,dk(y,m,el)))dt.setDate(dt.getDate()-1);let n=0;
+ while(n<4000&&isDone(id,dk(dt.getFullYear(),dt.getMonth(),dt.getDate()))){n++;dt.setDate(dt.getDate()-1)}return n}
+function stats(y,m,grp,deep){
+ const N=dim(y,m),hs=getHabits(y,m,grp),H=hs.length,el=elapsed(y,m),thr=S.settings.thr/100,daily=new Array(N+1).fill(0);
+ const per=hs.map(h=>{let done=0,run=0,best=0;for(let d=1;d<=el;d++){if(isDone(h.id,dk(y,m,d))){done++;daily[d]++;run++;if(run>best)best=run}else run=0}
+  return{h,done,missed:el-done,rate:el?done/el:0,best,cur:deep?curStreak(h.id,y,m,el):0}});
+ let total=0,perfect=0,missing=0,active=0,run=0,bestRun=0;
+ for(let d=1;d<=el;d++){total+=daily[d];if(H&&daily[d]===H)perfect++;if(daily[d]===0)missing++;
+  if(H&&daily[d]/H>=thr){active++;run++;if(run>bestRun)bestRun=run}else run=0}
+ const weeks=[];let w=null;
+ for(let d=1;d<=el;d++){const dow=(new Date(y,m,d).getDay()+6)%7;if(!w||dow===0){w={from:d,to:d,done:0,poss:0};weeks.push(w)}w.to=d;w.done+=daily[d];w.poss+=H}
+ weeks.forEach(x=>x.pct=x.poss?x.done/x.poss:0);
+ const poss=H*el,p=poss?total/poss:0,ranked=[...per].sort((a,b)=>b.rate-a.rate);
+ const bestStreak=per.reduce((a,b)=>b.best>(a?a.best:-1)?b:a,null);
+ return{N,H,el,per,daily,total,poss,pct:p,perfect,missing,active,run,bestRun,weeks,best:ranked[0]||null,worst:ranked[ranked.length-1]||null,bestStreak,
+  curWeek:weeks.length?weeks[weeks.length-1].pct:0,score:el&&H?Math.round(100*(.5*p+.3*active/el+.2*bestRun/el)):0}}
+const f1=n=>Math.round(n*10)/10;
+function lineSvg(series,n,xl){const W=560,Hh=180,L=30,B=20,iw=W-L-6,ih=Hh-B-8;
+ let o='<svg viewBox="0 0 '+W+' '+Hh+'" width="100%">';
+ for(let g=0;g<=4;g++){const y=8+ih*(1-g/4);o+='<line x1="'+L+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#ececf0"/><text x="2" y="'+(y+4)+'" fill="#9a9aa4" font-size="10">'+g*25+'</text>'}
+ const xs=i=>L+(n>1?iw*i/(n-1):0);
+ for(let i=0;i<n;i+=Math.max(1,Math.round(n/10)))o+='<text x="'+xs(i)+'" y="'+(Hh-4)+'" fill="#9a9aa4" font-size="10" text-anchor="middle">'+(xl?xl[i]:i+1)+'</text>';
+ series.forEach(s=>{let d='',pen=false;s.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+f1(xs(i))+' '+f1(8+ih*(1-v/100));pen=true});
+  o+='<path d="'+d+'" fill="none" stroke="'+s.c+'" stroke-width="2.2" stroke-linejoin="round"/>'});
+ return o+'</svg>'}
+const legend=ss=>'<div style="display:flex;gap:14px;margin-top:4px">'+ss.map(s=>'<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:'+s.c+';margin-right:5px"></i>'+esc(s.l)+'</span>').join('')+'</div>';
+const bar=(v,c)=>'<i style="display:block;height:8px;border-radius:5px;background:'+c+';width:'+Math.max(1,v*100)+'%"></i>';
+const navTop=cur=>'<div class="top"><div>'+[['tracker.html','Tracker'],['analytics.html','Analytics'],['compare.html','Compare']].map(x=>'<a href="'+x[0]+'" target="_blank"'+(x[1]===cur?' class="on"':'')+'>'+x[1]+'</a>').join('')+'</div>';
+
+const A={y:T.getFullYear(),m:T.getMonth(),g:'*'};
+const K=(a,b,c)=>'<div class="card kpi"><div class="lbl">'+a+'</div><div class="v">'+b+'</div><div class="s">'+(c||'&nbsp;')+'</div></div>';
+function nav(n){A.m+=n;if(A.m<0){A.m=11;A.y--}if(A.m>11){A.m=0;A.y++}render()}
+function render(){
+ if(!hasData){$('#root').innerHTML=navTop('Analytics')+'</div><div class="msg">No data yet. Open <b>tracker.html</b> (same folder / same site) and tick some habits — this page reads the same stored data automatically.'+(storageOK?'':'<br>Storage is blocked in this context.')+'</div>';return}
+ const s=stats(A.y,A.m,A.g,true),bs=s.bestStreak,cs=s.per.reduce((a,b)=>b.cur>(a?a.cur:-1)?b:a,null),daily=s.daily.slice(1,s.el+1).map(v=>s.H?v/s.H*100:0);
+ const wh=[0,1,2].map(w=>({w,s:stats(A.y,A.m,'@'+w,true)})),yr=Array.from({length:12},(_,m)=>stats(A.y,m,A.g));
+ const top=s.per.slice().sort((a,b)=>b.cur-a.cur).slice(0,5),lng=s.per.slice().sort((a,b)=>b.best-a.best).slice(0,5);
+ $('#root').innerHTML=navTop('Analytics')+'<div class="row"><button class="btn ic" data-nav="-1">‹</button><b class="ttl" style="font-size:18px;min-width:150px">'+MN[A.m]+' '+A.y+'</b><button class="btn ic" data-nav="1">›</button>'+
+ '<select id="ag"><option value="*">All wheels</option>'+WN.map((n,i)=>'<option value="@'+i+'"'+(A.g==='@'+i?' selected':'')+'>'+n+'</option>').join('')+'</select></div></div>'+
+ '<div class="grid">'+K('Monthly completion',pct(s.pct),s.total+' / '+s.poss+' checks')+K('Weekly completion',pct(s.curWeek),'latest week')+K('Consistency score',s.score+'/100','rate · active days · streak')+
+ K('Current streak',s.run+' d','days ≥ '+S.settings.thr+'% done')+K('Longest streak',s.bestRun+' d','days ≥ '+S.settings.thr+'% done')+K('Perfect days',s.perfect,'all habits done')+K('Missing days',s.missing,'nothing done')+K('Total completed',s.total,s.H+' habits · '+s.el+' days')+
+ K('Best habit',s.best?esc(s.best.h.name):'—',s.best?pct(s.best.rate):'')+K('Worst habit',s.worst?esc(s.worst.h.name):'—',s.worst?pct(s.worst.rate):'')+K('Best habit streak',bs?bs.best+' d':'—',bs?esc(bs.h.name):'')+K('Live habit streak',cs?cs.cur+' d':'—',cs?esc(cs.h.name):'')+'</div>'+
+ '<div class="two"><div class="card"><div class="lbl">Category performance</div>'+wh.map(x=>'<div class="hb"><span>'+WN[x.w]+'</span>'+bar(x.s.pct,WP[x.w][0])+'<b>'+(x.s.H?pct(x.s.pct):'—')+'</b></div><div style="color:var(--mu);font-size:11px;margin:-2px 0 6px 160px">'+x.s.H+' habits · '+x.s.perfect+' perfect days · streak '+x.s.bestRun+' d</div>').join('')+'</div>'+
+ '<div class="card"><div class="lbl">Daily completion %</div>'+lineSvg([{v:daily,c:'#7c8cf0'}],Math.max(s.el,2))+'</div></div>'+
+ '<div class="two"><div class="card"><div class="lbl">Weekly completion %</div><div class="wk">'+s.weeks.map(x=>'<div><i style="height:'+Math.max(2,x.pct*120)+'px"></i>'+pct(x.pct)+'<br>'+x.from+'–'+x.to+'</div>').join('')+'</div></div>'+
+ '<div class="card"><div class="lbl">Streaks (this month)</div><table><tr><th>Current</th><th></th><th>Longest</th><th></th></tr>'+[0,1,2,3,4].map(i=>'<tr><td>'+(top[i]?esc(top[i].h.name):'')+'</td><td>'+(top[i]?top[i].cur+' d':'')+'</td><td>'+(lng[i]?esc(lng[i].h.name):'')+'</td><td>'+(lng[i]?lng[i].best+' d':'')+'</td></tr>').join('')+'</table></div></div>'+
+ '<div class="card" style="margin-top:12px"><div class="lbl">Habit performance</div><div class="scroll">'+[...s.per].sort((a,b)=>b.rate-a.rate).map(x=>'<div class="hb"><span title="'+esc(x.h.name)+'">'+esc(x.h.name)+' <small style="color:var(--mu)">'+WN[wheelOf(x.h)]+'</small></span>'+bar(x.rate,x.h.color)+'<b>'+pct(x.rate)+'</b></div>').join('')+'</div></div>'+
+ '<div class="card" style="margin-top:12px"><div class="lbl">Monthly summary · '+A.y+'</div><table><tr><th>Month</th><th>Completion</th><th></th><th>Perfect</th><th>Missing</th><th>Total</th><th>Score</th></tr>'+
+ yr.map((x,m)=>'<tr'+(m===A.m?' style="background:#fafafb"':'')+'><td>'+MN[m]+'</td><td>'+(x.el?pct(x.pct):'—')+'</td><td style="width:30%">'+(x.el?bar(x.pct,'#c9c3ef'):'')+'</td><td>'+(x.el?x.perfect:'')+'</td><td>'+(x.el?x.missing:'')+'</td><td>'+(x.el?x.total:'')+'</td><td>'+(x.el?x.score:'')+'</td></tr>').join('')+'</table></div>'+
+ '<div class="card" style="margin-top:12px">Active day = at least <input id="thr" type="number" min="1" max="100" value="'+S.settings.thr+'" style="width:64px"> % of habits completed (used for streaks and score).</div>'}
+document.addEventListener('click',e=>{const x=e.target.closest('[data-nav]');if(x)nav(+x.dataset.nav)});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='ag'){A.g=t.value;render()}else if(t.id==='thr'){S.settings.thr=Math.max(1,Math.min(100,+t.value||50));save();render()}});
+watch(render);render();
+</script></body></html>
